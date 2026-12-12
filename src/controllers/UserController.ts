@@ -1,0 +1,172 @@
+
+import type { Request, Response } from "express";
+import { db } from "../db/db.js";
+
+type UserInput = {
+    name: string;
+    email: string;
+    username: string;
+    password: string;
+};
+
+function isUserInput(body: unknown): body is UserInput {
+    if (typeof body !== "object" || body === null) {
+        return false;
+    }
+
+    return (
+        "name" in body &&
+        typeof body.name === "string" &&
+        "email" in body &&
+        typeof body.email === "string" &&
+        "username" in body &&
+        typeof body.username === "string" &&
+        "password" in body &&
+        typeof body.password === "string"
+    );
+}
+
+class UserController {
+
+    getAllUser = async (_request: Request, response: Response) => {
+        try {
+            const users = await db.orm.public.User.all();
+
+            return response.status(200).json({
+                data: users
+            });
+        } catch {
+            return response.sendStatus(500);
+        }
+    };
+
+    getUser = async (
+        request: Request<{ id: string }>,
+        response: Response
+    ) => {
+        try {
+            const id = Number(request.params.id);
+
+            if (!Number.isInteger(id) || id <= 0) {
+                return response.sendStatus(400);
+            }
+
+            const user = await db.orm.public.User
+                .whereUnique({ id })
+                .first();
+
+            if (!user) {
+                return response.sendStatus(404);
+            }
+
+            return response.status(200).json({
+                data: user
+            });
+        } catch {
+            return response.sendStatus(500);
+        }
+    };
+
+    createUser = async (_request: Request, response: Response) => {
+        try {
+            const body: unknown = _request.body;
+
+            if (!isUserInput(body)) {
+                return response.status(400).json({
+                    message: "Invalid user details"
+                });
+            }
+
+            const user = await db.orm.public.User.create({
+                name: body.name,
+                email: body.email,
+                username: body.username,
+                password: body.password
+            });
+
+            return response.status(201).json({
+                message: "User Created",
+                data: user
+            });
+        } catch {
+            return response.sendStatus(500);
+        }
+    };
+
+    updateUser = async (
+        request: Request<{ id: string }>,
+        response: Response
+    ) => {
+        try {
+            const id = Number(request.params.id);
+            const body: unknown = request.body;
+
+            if (!Number.isInteger(id) || id <= 0) {
+                return response.sendStatus(400);
+            }
+
+            if (!isUserInput(body)) {
+                return response.status(400).json({
+                    message: "Invalid user details"
+                });
+            }
+
+            const existingUser = await db.orm.public.User
+                .whereUnique({ id })
+                .first();
+
+            if (!existingUser) {
+                return response.sendStatus(404);
+            }
+
+            const user = await db.orm.public.User
+                .whereUnique({ id })
+                .update({
+                    name: body.name,
+                    email: body.email,
+                    username: body.username,
+                    password: body.password
+                });
+
+            return response.status(200).json({
+                message: "User Updated",
+                data: user
+            });
+        } catch {
+            return response.sendStatus(500);
+        }
+    };
+
+    deleteUser = async (
+        request: Request<{ id: string }>,
+        response: Response
+    ) => {
+        try {
+            const id = Number(request.params.id);
+
+            if (!Number.isInteger(id) || id <= 0) {
+                return response.sendStatus(400);
+            }
+
+            const existingUser = await db.orm.public.User
+                .whereUnique({ id })
+                .first();
+
+            if (!existingUser) {
+                return response.sendStatus(404);
+            }
+
+            await db.orm.public.User
+                .whereUnique({ id })
+                .delete();
+
+            return response.status(200).json({
+                message: "User Deleted"
+            });
+        } catch {
+            return response.sendStatus(500);
+        }
+    };
+}
+
+export default new UserController();
